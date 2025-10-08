@@ -1,98 +1,172 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { ThemedText } from "@/components/ThemedText";
+import { fetchTopHeadlines } from "@/services/newsApi";
+import { Link } from "expo-router";
+import React, { useEffect, useState } from "react";
+import { FlatList, Image, StyleSheet, TouchableOpacity, View } from "react-native";
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+export default function NewsScreen() {
+  const [articles, setArticles] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
-export default function HomeScreen() {
+  useEffect(() => {
+    (async () => {
+      const data = await fetchTopHeadlines("us");
+      setArticles(data);
+      setLoading(false);
+    })();
+  }, []);
+
+  if (loading) {
+    return (
+      <View style={styles.center}>
+        <ThemedText>Loading news...</ThemedText>
+      </View>
+    );
+  }
+  const truncate = (text?: string, max = 10) => {
+  if (!text) return "Unknown";
+  return text.length > max ? text.substring(0, max) + "…" : text;
+};
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <FlatList
+      data={articles}
+      keyExtractor={(_, index) => index.toString()}
+      contentContainerStyle={{ padding: 16 }}
+      renderItem={({ item, index }) => (   // ✅ added index here
+       <Link
+  href={{
+    pathname: "/article/[id]",
+    params: {
+      id: index.toString(),
+      title: item.title,
+      description: item.description,
+      urlToImage: item.urlToImage,
+      content: item.content,
+      author: item.author,
+      url: item.url,
+    },
+  }}
+  asChild
+>
+  <TouchableOpacity style={styles.card}>
+    {/* Thumbnail */}
+    {item.urlToImage && (
+      <Image source={{ uri: item.urlToImage }} style={styles.image} />
+    )}
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
+    {/* Content */}
+    <View style={styles.content}>
+      <ThemedText weight="bold" style={styles.title}>
+        {item.title}
+      </ThemedText>
+      <ThemedText style={styles.description} numberOfLines={2}>
+        {item.description}
+      </ThemedText>
+    </View>
+
+    {/* Footer with author + save */}
+    <View style={styles.footer}>
+      <View style={styles.author}>
+        <Image
+          source={{
+            uri:
+              "https://i.pravatar.cc/100?u=" +
+              (item.author || item.source?.name || "news"),
+          }}
+          style={styles.authorImage}
+        />
+        <ThemedText style={styles.authorName}>
+          {truncate(item.author || item.source?.name, 19)}
         </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+      </View>
+
+      <View style={styles.savedButton}>
+        <ThemedText>🔖</ThemedText>
+      </View>
+    </View>
+  </TouchableOpacity>
+</Link>
+
+      )}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  center: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+card: {
+    marginBottom: 20,
+    backgroundColor: "#fff",
+    borderRadius: 32,
+    overflow: "hidden",
+    shadowColor: "#000",
+    shadowOpacity: 0.1,
+    shadowOffset: { width: 0, height: 4 },
+    shadowRadius: 32,
+    elevation: 4,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  image: {
+    width: "100%",
+    height: 180,
   },
+  content: {
+    padding: 12,
+  },
+  title: {
+    fontSize: 16,
+    marginBottom: 10,
+    lineHeight: 26, 
+  },
+  description: {
+    fontSize: 14,
+    color: "#555",
+    lineHeight: 22,
+    marginBottom: 10,
+  },
+  footer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+
+  },
+  author: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 10,
+    backgroundColor: "#ff39510d",
+    borderRadius: 20,
+    // opacity: 0.5,
+  },
+  authorImage: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    marginRight: 8,
+    elevation: 4,
+    shadowColor: "#000",
+    shadowOpacity: 0.1,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 4, 
+  },
+  authorName: {
+    fontSize: 13,
+    color: "#ff3951",
+  },
+ savedButton: {
+    padding: 6,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "#f4f5fa",
+    opacity: 0.8,
+ }
 });
